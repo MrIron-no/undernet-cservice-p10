@@ -92,6 +92,9 @@ extern int NUMERIC;
  * X will not reveal hosts if being connected to a network providing accounts
  * and supporting usermode +x. If HIS_SERVERNAME is defined, the map command
  * will be disabled, and the client server's name hidden to the outside world.
+ * 
+ * If using X integration which restricts valid hostmasks, 
+ * remember to change VALIDMASK in userlist.c to match the hidden host suffix. 
  */
 #define HIDDEN_HOST_SUFFIX ".users.undernet.org"
 #define HIS_SERVERNAME "*.undernet.org"

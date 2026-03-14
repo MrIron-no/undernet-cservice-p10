@@ -59,6 +59,7 @@
 #if !defined(__FreeBSD__)
 extern int errno;
 #endif
+char conf[256] = "./cs.conf";
 char mynick[NICK_LENGTH] = DEFAULT_NICKNAME;
 char myuser[USERNAME_LENGTH] = DEFAULT_USERNAME;
 char mysite[SITE_LENGTH] = DEFAULT_HOSTNAME;
@@ -87,6 +88,8 @@ unsigned long long HTTPTTLSENTBYTES = 0;
 long CurrentSendQ = 0;
 
 char server[SERVER_NAME_LENGTH] = DEFAULT_SERVER;
+
+unsigned int XQ_rejects = 0;
 
 RegUser *UserList[1000];
 ShitUser *ShitList[1000];
@@ -949,6 +952,305 @@ void proc(char *source, char *function, char *target, char *body)
     showversion(source);
 
   }
+  else if (strcmp(function, "XQ") == 0)
+  {
+    onxquery(source, target, body);
+
+  }
+}
+
+/*
+ * Speacial Undernet feature.
+ * This command allows registration,
+ * purging and parting through XQuery from X. Syntax:
+ * <source> XQ <target> <routing> :REG <#channel> <YYXXX>
+ * <source> XQ <target> <routing> :PURGE <#channel> <YYXXX>
+ * <source> XQ <target> <routing> :PART <#channel> <YYXXX>
+ * <source> XQ <target> <routing> :JOIN <#channel> <YYXXX>
+ *
+ * The response is the command followed by either YES or NO,
+ * and the string of arguments.
+ *
+ * cmdptr: pointer to the command
+ * bptr: pointer to the string of arguments received.
+ * cptr: pointer to the channel name
+ */
+void
+onxquery(char *source, char *target, char *body)
+{
+  // TODO: Add check for exact server name (we want this to come from channels.*)
+  if (strlen(source) > 2 || strcmp(target, myYY) != 0)
+    return;
+
+  char channel[80] = "";
+  char YYXXX[10] = "";
+  char routing[30] = "";
+  char cmd[40] = "";
+  char *cptr, *bptr, *cmdptr;
+  char buffer[BUFFER_BLOCK_SIZE];
+  aluser* luser;
+
+  GetWord(0, body, routing);
+  GetWord(1, body, cmd);
+  GetWord(2, body, channel);
+  bptr = ToWord(2, body);
+  cmdptr = cmd;
+  cptr = channel;
+
+  if (cmdptr[0] == ':') cmdptr++;
+
+  GetnWord(3, body, YYXXX, 6);
+
+  if (strcmp(cmdptr, "REG") != 0 && strcmp(cmdptr, "PURGE") != 0 && strcmp(cmdptr, "PART") != 0 && strcmp(cmdptr, "JOIN") != 0) {
+    return;
+  }
+
+  if (cptr[0] != '#' || strlen(cptr) > 45)
+  {
+    sprintf(buffer, "onxquery(): Received invalid channel name: %s", cptr);
+    PutLog(buffer);
+    sprintf(buffer, "%s XR %s %s :%s NO %s\n", myYY, source, routing, cmdptr, bptr);
+    sendtoserv(buffer);
+    XQ_rejects++;
+    return;
+  }
+
+  luser = ToLuser(YYXXX);
+  if (luser == NULL)
+  {
+    PutLog("onxquery(): Cannot find user!");
+    sprintf(buffer, "%s XR %s %s :%s NO %s\n", myYY, source, routing, cmdptr, bptr);
+    sendtoserv(buffer);
+    XQ_rejects++;
+    return;
+  }
+
+  if (strcmp(cmdptr, "REG") == 0)
+  {
+    char mask[80] = "";
+    char *passwd;
+
+    time_t now1 = now + 3600;
+    struct tm *tms = gmtime(&now1);
+
+    /* Checking if the channel is already registered */
+    int bad = 0;
+    struct stat st;
+    RegUser *reg;
+
+    if (stat(make_dbfname(cptr), &st) >= 0)
+      bad = 1;
+
+    if (!bad)
+    {
+      reg = UserList[ul_hash(cptr)];
+      while (reg != NULL && (strcasecmp(reg->channel, cptr) || reg->access == 0))
+        reg = reg->next;
+      if (reg != NULL)
+        bad = 1;
+    }
+
+    if (bad)
+    {
+      sprintf(buffer, "onxquery(): Channel is already registered: %s", cptr);
+      PutLog(buffer);
+      sprintf(buffer, "%s XR %s %s :REG NO %s\n", myYY, source, routing, bptr);
+      sendtoserv(buffer);
+      XQ_rejects++;
+      return;
+    }
+
+    // Register!
+    passwd = randstring(10);
+    sprintf(mask, "*!*@%s%s", luser->account, HIDDEN_HOST_SUFFIX);
+
+    reg = (RegUser *) malloc(sizeof(RegUser));
+    memset(reg, 0, sizeof(RegUser));
+    reg->realname = (char *)malloc(strlen(luser->account) + 1);
+    strcpy(reg->realname, luser->account);
+    reg->match = (char *)malloc(strlen(mask) + 1);
+    strcpy(reg->match, mask);
+
+    sprintf(buffer, "%04d%02d%02d@%03ld (%s) %s!%s@%s",
+      tms->tm_year + 1900, tms->tm_mon + 1, tms->tm_mday,
+      1000 * (now1 % 86400) / 86400, luser->account,
+      luser->nick, luser->username, gethost(luser));
+
+    reg->modif = (char *)malloc(strlen(buffer) + 1);
+    strcpy(reg->modif, buffer);
+
+    reg->channel = (char *)malloc(strlen(cptr) + 1);
+    strcpy(reg->channel, cptr);
+    reg->passwd = (char *)malloc(strlen(passwd) + 1);
+    strcpy(reg->passwd, passwd);
+    reg->access = 500;
+    reg->suspend = 0;
+    reg->lastseen = now;
+    reg->flags = 0;
+    reg->offset = (off_t) - 1;
+    reg->modified = 1;
+    reg->next = UserList[ul_hash(cptr)];
+    UserList[ul_hash(cptr)] = reg;
+    cold_save_one(reg);
+
+    sprintf(buffer, "X-REG: %s is registered to %s (%s)",
+      reg->channel, reg->realname, reg->match);
+    broadcast(buffer, 0);
+    SpecLog(buffer);
+
+#ifdef ALLOW_PAL
+    join("", cptr, "");
+    AddChan("", cptr, "");
+#endif
+
+    sprintf(buffer, "%s XR %s %s :REG YES %s %s\n", myYY, source, routing, bptr, passwd);
+    sendtoserv(buffer);
+    free(passwd);
+  }
+  else if (strcmp(cmdptr, "PURGE") == 0)
+  {
+    register ShitUser **shit, *tshit;
+    register RegUser *user;
+    register achannel *chan;
+    register int index;
+
+    if (!IsReg(cptr))
+    {
+      sprintf(buffer, "onxquery(): Receive purge for non-registered channel: %s", cptr);
+      PutLog(buffer);
+      sprintf(buffer, "%s XR %s %s :PURGE NO %s\n", myYY, source, routing, bptr);
+      sendtoserv(buffer);
+      XQ_rejects++;
+      return;
+    }
+
+    chan = ToChannel(cptr);
+
+    RemChan("", cptr, ""); // TODO: Only if defchan. 
+
+    if (chan && chan->on)
+      part("", cptr, "");
+
+    shit = &ShitList[sl_hash(cptr)];
+    while (*shit != NULL)
+    {
+      if (!strcasecmp((*shit)->channel, cptr))
+      {
+        tshit = *shit;
+        *shit = (*shit)->next;
+        TTLALLOCMEM -= strlen(tshit->match) + 1;
+        free(tshit->match);
+        TTLALLOCMEM -= strlen(tshit->from) + 1;
+        free(tshit->from);
+        TTLALLOCMEM -= strlen(tshit->reason) + 1;
+        free(tshit->reason);
+        TTLALLOCMEM -= strlen(tshit->channel) + 1;
+        free(tshit->channel);
+        TTLALLOCMEM -= sizeof(ShitUser);
+        free(tshit);
+      }
+      else
+        shit = &(*shit)->next;
+    }
+
+    index = ul_hash(cptr);
+    user = UserList[index];
+    while (user != NULL)
+    {
+      if (!strcasecmp(cptr, user->channel))
+      {
+        user->access = 0;
+        user->flags = 0;
+        user->modified = 0;	/* see the unlink() below */
+        TTLALLOCMEM -= strlen(user->realname) + 1;
+        free(user->realname);
+        user->realname = (char *)malloc(6);
+        strcpy(user->realname, "!DEL!");
+        TTLALLOCMEM -= strlen(user->match) + 1;
+        free(user->match);
+        user->match = (char *)malloc(6);
+        strcpy(user->match, "!DEL!");
+      }
+      user = user->next;
+    }
+
+    unlink(make_dbfname(cptr));
+
+    sprintf(buffer, "%s XR %s %s :PURGE YES %s\n", myYY, source, routing, bptr);
+    sendtoserv(buffer);
+    sprintf(buffer, "X-PURGE: %s on the request of %s (%s)", cptr, luser->nick, luser->account);
+    SpecLog(buffer);
+    broadcast(buffer, 0);
+  }
+  else if (strcmp(cmdptr, "PART") == 0)
+  {
+    register achannel *ch;
+
+    ch = ToChannel(cptr);
+    if (ch == NULL)
+    {
+      sprintf(buffer, "onxquery(): Received part for non-existing channel: %s", cptr);
+      PutLog(buffer);
+      sprintf(buffer, "%s XR %s %s :PART NO %s\n", myYY, source, routing, bptr);
+      sendtoserv(buffer);
+      XQ_rejects++;
+      return;
+    }
+
+    ch->on = 0;
+    ch->AmChanOp = 0;
+    if (ch->users == NULL)
+      DelChannel(cptr);
+
+    sprintf(buffer, "X-PART: %s on the request of %s (%s)", cptr, luser->nick, luser->account);
+    PutLog(buffer);
+    broadcast(buffer, 0);
+
+    sprintf(buffer, "%s L %s :On the request of %s (%s)\n", myYYXXX, cptr, luser->nick, luser->account);
+    sendtoserv(buffer);
+    sprintf(buffer, "%s XR %s %s :PART YES %s\n", myYY, source, routing, bptr);
+    sendtoserv(buffer);
+  }
+  else if (strcmp(cmdptr, "JOIN") == 0)
+  {
+    register achannel *ch;
+
+    if (!IsReg(cptr))
+    {
+      sprintf(buffer, "onxquery(): Received JOIN for non-registered channel: %s", cptr);
+      PutLog(buffer);
+      sprintf(buffer, "%s XR %s %s :JOIN NO %s\n", myYY, source, routing, bptr);
+      sendtoserv(buffer);
+      XQ_rejects++;
+      return;
+    }
+
+    sprintf(buffer, "X-JOIN: %s on the request of %s (%s)", cptr, luser->nick, luser->account);
+    PutLog(buffer);
+    broadcast(buffer, 0);
+
+    ch = ToChannel(cptr);
+    if (ch == NULL)
+    {
+      sprintf(buffer, "%s C %s %ld\n", myYYXXX, cptr, now + TSoffset);
+      sendtoserv(buffer);
+      NewChannel(cptr, now, 1);
+    }
+    else
+    {
+      sprintf(buffer, "%s J %s %ld\n", myYYXXX, cptr, ch->TS);
+      sendtoserv(buffer);
+      ch->on = 1;
+      ch->lastact = now;
+      if (IsOpless(channel) || ((ch->flags & CFL_ALWAYSOP) &&
+        !ch->AmChanOp))
+        AddEvent(EVENT_GETOPS,
+          now + GETOPS_ONJOIN_DELAY, cptr);
+    }
+
+    sprintf(buffer, "%s XR %s %s :JOIN YES %s\n", myYY, source, routing, bptr);
+    sendtoserv(buffer);
+  }
 }
 
 int main(int argc, char **argv)
@@ -966,7 +1268,7 @@ int main(int argc, char **argv)
 #ifdef RLIMIT_CORE
   struct rlimit rlim;
 #endif
-  char conf[256] = "./cs.conf";
+//  char conf[256] = "./cs.conf";
 
   cksum(argv[0], &sum1, &sum2);
 

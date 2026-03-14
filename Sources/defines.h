@@ -37,7 +37,7 @@
 #define NUMNICKLOG 6
 #define NUMNICKMASK 63
 
-#define COMMAND_PREFIX "X "
+#define COMMAND_PREFIX "W "
 #define MAX_MODE_PER_LINE 6
 
 #define MAX_DEOP_RATE 3			/* deops within 15 seconds */

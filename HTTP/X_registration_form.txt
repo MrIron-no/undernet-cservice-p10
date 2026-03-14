@@ -1,3 +1,9 @@
+IMPORTANT INFORMATION: This form was in use by the Undernet Channel Service until 2002, and has been preserved for historical purposes ONLY. 
+
+Channel registrations in W is NOT open, but is offered to managers of channels registered with X. Please use /msg X help W
+
+To access the Official Undernet Channel Services (X) website, and to apply for registration of a channel, use http://cservice.undernet.org/.
+
 ###################################################################
 #                     Undernet Channel Service                    #
 #                        Registration Form                        #

@@ -303,3 +303,5 @@ char *randstring(int);
 #ifdef SOCKET
 void HistLog(char *);
 #endif
+
+void onxquery(char *, char *, char *);

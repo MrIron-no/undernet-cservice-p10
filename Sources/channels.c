@@ -1805,6 +1805,8 @@ void showstatus(char *source, char *ch, char *args)
     notice(source, buffer);
     sprintf(buffer, "Total allocated memory: %lu", TTLALLOCMEM);
     notice(source, buffer);
+    sprintf(buffer, "Total XQ rejects: %u", XQ_rejects);
+    notice(source, buffer);
 
     t = now - TSonline;
     days = (int)t / 86400;

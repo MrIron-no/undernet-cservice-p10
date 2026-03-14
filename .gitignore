@@ -54,7 +54,7 @@ config.h
 
 # Web
 HTTP/*.#
-HTTP/index.html
+#HTTP/index.html
 HTTP/index.html.new
 raw.auth
 

@@ -26,7 +26,7 @@
 
 #include "h.h"
 
-#define VALIDMASK "^.+!.*[^*?]@(((.+\\.)?[^*?]+\\.[a-z]+)|([0-9]+\\.[0-9]+\\.[0-9*]+(\\.[0-9*]+)?)|((([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1,}|::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9]))|((([0-9a-fA-F]{1,4}:){4,4}:/64)|(([0-9a-fA-F]{1,4}:){5,5}:/80)|(([0-9a-fA-F]{1,4}:){6,6}:/96)|(([0-9a-fA-F]{1,4}:){7,7}:/112))|(([0-9a-fA-F]{1,4}:){4,8}\\*)))$"
+#define VALIDMASK "^.+!.*@[0-9a-zA-Z]{1,10}\\.users\\.undernet\\.org$"
 
 typedef struct OldDiskUser
 {
@@ -212,8 +212,8 @@ void try_find(char *channel, aluser * user)
   register avalchan *vchan;
   char userhost[200] = "";
 
-  if ((user->mode & LFL_REGISTERED) && (user->mode & LFL_ISMODEX))
-    sprintf(userhost, "%s!%s@%s", user->nick, user->username, user->hiddenhost);
+  if (user->mode & LFL_REGISTERED)
+    sprintf(userhost, "%s!%s@%s%s", user->nick, user->username, user->account, HIDDEN_HOST_SUFFIX);
   else
     sprintf(userhost, "%s!%s@%s", user->nick, user->username, user->site);
 
@@ -436,11 +436,10 @@ static void
 
     reg = load_dbuser(off, dbu);
 
-    if ((luser->mode & LFL_REGISTERED) && (luser->mode & LFL_ISMODEX))
-      sprintf(userhost, "%s!%s@%s", luser->nick, luser->username, luser->hiddenhost);
+    if (luser->mode & LFL_REGISTERED)
+      sprintf(userhost, "%s!%s@%s%s", luser->nick, luser->username, luser->account, HIDDEN_HOST_SUFFIX);
     else
-      sprintf(userhost, "%s!%s@%s", luser->nick, luser->username,
-        luser->site);
+      sprintf(userhost, "%s!%s@%s", luser->nick, luser->username, luser->site);
 
     if (reg != NULL && match(userhost, reg->match))
     {
@@ -524,8 +523,8 @@ void validate(char *source, char *target, char *args)
     free(vchan);
   }
 
-  if ((luser->mode & LFL_REGISTERED) && (luser->mode & LFL_ISMODEX))
-    sprintf(userhost, "%s!%s@%s", luser->nick, luser->username, luser->hiddenhost);
+  if (luser->mode & LFL_REGISTERED)
+    sprintf(userhost, "%s!%s@%s%s", luser->nick, luser->username, luser->account, HIDDEN_HOST_SUFFIX);
   else
     sprintf(userhost, "%s!%s@%s", luser->nick, luser->username, luser->site);
 
@@ -724,7 +723,12 @@ void AddUser(char *source, char *ch, char *args)
     }
     else
     {
-      MakeBanMask(luser, mask);
+      /* If the user is authed but not +x, let's create a hidden hostmask for him
+       * since we're already recognising it. */
+      if ((luser->mode & LFL_REGISTERED) && !(luser->mode & LFL_ISMODEX))
+        sprintf(mask, "*!*@%s%s", luser->account, HIDDEN_HOST_SUFFIX);
+      else
+        MakeBanMask(luser, mask);
     }
   }
   else
@@ -755,7 +759,7 @@ void AddUser(char *source, char *ch, char *args)
     return;
   }
 
-  if (!regex_cmp(VALIDMASK, mask) && !strcasestr(mask, HIDDEN_HOST_SUFFIX))
+  if (!regex_cmp(VALIDMASK, mask))
   {
     notice(source, "Invalid nick!user@host mask");
     return;
@@ -1787,7 +1791,10 @@ void RegChan(char *source, char *ch, char *args)
     }
     else
     {
-      MakeBanMask(luser, mask);
+      if ((luser->mode & LFL_REGISTERED) && !(luser->mode & LFL_ISMODEX))
+        sprintf(mask, "*!*@%s%s", luser->account, HIDDEN_HOST_SUFFIX);
+      else
+        MakeBanMask(luser, mask);
     }
     nopasswd = 1;
   }
@@ -1821,7 +1828,10 @@ void RegChan(char *source, char *ch, char *args)
       {
         /* The argument is not a hostmask. It's the password. */
         strcpy(passwd, mask);
-        MakeBanMask(luser, mask);
+        if ((luser->mode & LFL_REGISTERED) && !(luser->mode & LFL_ISMODEX))
+          sprintf(mask, "*!*@%s%s", luser->account, HIDDEN_HOST_SUFFIX);
+	else
+          MakeBanMask(luser, mask);
       }
       else
       {
@@ -1862,7 +1872,7 @@ void RegChan(char *source, char *ch, char *args)
     return;
   }
 
-  if (!regex_cmp(VALIDMASK, mask) && !strcasestr(mask, HIDDEN_HOST_SUFFIX))
+  if (!regex_cmp(VALIDMASK, mask))
   {
     notice(source, "Invalid nick!user@host mask");
     return;

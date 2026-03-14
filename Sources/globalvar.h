@@ -88,6 +88,8 @@ extern unsigned long NB_avail_buffer_blocks;
 extern unsigned long NB_alloc_buffer_blocks;
 extern long CurrentSendQ;
 
+extern unsigned int XQ_rejects;
+
 extern int DB_Save_Status;
 extern char DB_Save_Nick[NICK_LENGTH];
 
