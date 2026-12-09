@@ -242,7 +242,7 @@ extern char UWORLD_PASSWORD[80];
 #ifdef FAKE_UWORLD
 # define UFAKE_NICK	"Uworld2"
 # define UFAKE_HOST	DEFAULT_HOSTNAME
-# define UFAKE_SERVER	"Uworld2.undernet.org";
+# define UFAKE_SERVER	"Uworld2.undernet.org"
 # define UFAKE_NUMERIC	101
 # define UFAKE_INFO	"Uworld"
 #endif
