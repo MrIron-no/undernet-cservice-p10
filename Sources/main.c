@@ -1047,6 +1047,18 @@ onxquery(char *source, char *target, char *body)
     struct stat st;
     RegUser *reg;
 
+    /* The channel is registered to the user's account, so the user must
+     * be logged in. The numeric may belong to someone else by now. */
+    if (!(luser->mode & LFL_REGISTERED) || luser->account == NULL)
+    {
+      sprintf(buffer, "onxquery(): REG for %s from %s, who is not logged in", cptr, luser->nick);
+      PutLog(buffer);
+      sprintf(buffer, "%s XR %s %s :REG NO %s\n", myYY, source, routing, bptr);
+      sendtoserv(buffer);
+      XQ_rejects++;
+      return;
+    }
+
     if (stat(make_dbfname(cptr), &st) >= 0)
       bad = 1;
 
