@@ -178,9 +178,9 @@ void chat_login(struct http_socket *hsock, char *user, char *password)
 
   if (ruser == NULL)
   {	/* ok.. not in memory.. send db query */
+    hsock->dbio = 1;	/* before db_fetch(): it may call back at once */
     db_fetch(channel, DBGETUHPASS, userhost, password, 0,
       hsock, NULL, chat_login_callback);
-    hsock->dbio = 1;
   }
   else
   {
