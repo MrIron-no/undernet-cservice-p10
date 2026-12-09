@@ -1315,6 +1315,7 @@ void topic(char *source, char *chan, char *args)
 {
   char buffer[BUFFER_BLOCK_SIZE] = "";
   char channel[80] = "";
+  char newtopic[TOPIC_LENGTH + 1] = "";
   register achannel *ch;
   strncpy(channel, chan, 80);
 
@@ -1364,10 +1365,16 @@ void topic(char *source, char *chan, char *args)
   }
 
   ch->lastact = now;
-  sprintf(buffer, "I CHANGED TOPIC on %s to %s", channel, args);
+
+  /* The network cuts topics to TOPICLEN anyway; cutting here keeps both
+   * lines below within buffer. */
+  strncpy(newtopic, args, TOPIC_LENGTH);
+  newtopic[TOPIC_LENGTH] = '\0';
+
+  sprintf(buffer, "I CHANGED TOPIC on %s to %s", channel, newtopic);
   PutLog(buffer);
 
-  sprintf(buffer, "%s T %s :%s\n", myYYXXX, channel, args);
+  sprintf(buffer, "%s T %s :%s\n", myYYXXX, channel, newtopic);
   sendtoserv(buffer);
 }
 

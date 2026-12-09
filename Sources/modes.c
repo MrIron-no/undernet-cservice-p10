@@ -868,8 +868,10 @@ void changemode(char *channel, char *flag, char *arg, int AsServer)
         mode->next->prev = mode->prev;
 
       curr = mode;
+      mode = mode->next;	/* advance before freeing the node */
       TTLALLOCMEM -= sizeof(modequeue);
       free(curr);
+      continue;
     }
     else if (strcmp(arg, mode->arg) == 0 && flag[1] == mode->flag[1] &&
       flag[0] == mode->flag[0])
