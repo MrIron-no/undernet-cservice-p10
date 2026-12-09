@@ -716,18 +716,57 @@ void invite(char *source, char *ch, char *args)
   }
 }
 
+/* Forget a channel's modes, bans, ops and voices, as ircu does when a burst
+ * with an older timestamp wins (ircd/m_burst.c). */
+static void WipeChannelState(achannel *chan)
+{
+  register auser *user;
+  register aban *ban;
+
+  chan->mode[0] = '\0';
+  chan->AmChanOp = 0;
+  for (user = chan->users; user != NULL; user = user->next)
+    user->chanop = 0;
+  while ((ban = chan->bans) != NULL)
+  {
+    chan->bans = ban->next;
+    TTLALLOCMEM -= sizeof(aban);
+    free(ban);
+  }
+}
+
+/* Copy the current value of a +l or +k mode into out. Returns 0 if unset. */
+static int GetModeParam(achannel *chan, char flag, char *out)
+{
+  char flags[20] = "";
+  register int i, j = 0;
+
+  GetWord(0, chan->mode, flags);
+  for (i = 0; flags[i] != '\0' && flags[i] != flag; i++)
+  {
+    if (flags[i] == 'l' || flags[i] == 'k')
+      j++;
+  }
+  if (flags[i] == '\0')
+    return 0;
+  GetWord(j + 1, chan->mode, out);
+  return 1;
+}
+
 void onburst(char *source, char *chanarg, char *args)
 {
   char string[600] = "";
   char buffer[80] = "";
   char YYXXX[6] = "";
   char channel[CHANNELNAME_LENGTH + 1] = "";
-  char modestring[50] = "";
-  char *sptr, *ptr, *ptr2, *mode, *bans;
+  char current[80] = "";
+  char *sptr, *ptr, *ptr2, *mode, *bans, *arg;
   achannel *chan;
   aluser *user;
-  int i = 0;
+  auser *me;
   int isOp = 0;
+  int accept = 1;	/* the burst's modes, bans and ops take effect */
+  int wipe = 0;		/* the burst's older timestamp wiped our side */
   int tokenPos = 0;
   time_t timestamp = 0;
 
@@ -759,11 +798,25 @@ void onburst(char *source, char *chanarg, char *args)
       PutLog(channel);
       return;
     }
+    chan->mode[0] = '\0';
   }
-  else // Updating timestamp
+  else
   {
-    if (chan->TS > timestamp)
+    /* Apply the timestamp the way ircu does (ircd/m_burst.c). ircu's
+     * few-seconds tolerance for empty-channel (zannel) bursts is left out. */
+    if (timestamp && timestamp < chan->TS)
+    {
+      /* The older timestamp wins: ircu has wiped this side's modes, bans,
+       * ops and voices, our own op included. */
       chan->TS = timestamp;
+      WipeChannelState(chan);
+      wipe = 1;
+    }
+    else if (timestamp > chan->TS)
+    {
+      /* This side is older: ircu ignores the burst's modes, bans and ops. */
+      accept = 0;
+    }
   }
 
   chan->lastact = now;
@@ -774,66 +827,27 @@ void onburst(char *source, char *chanarg, char *args)
 
   if (sptr[0] == '+')
   {
-  // Saving modestring.
-  strncpy(modestring, string, 49);
-
-  // Skip the '+'
-  sptr++;
-
-  for (; sptr && *sptr; ++sptr)
-  {
-    switch (*sptr)
+    for (sptr++; *sptr; sptr++)
     {
-      case 't':
-        break;
-      case 'n':
-        break;
-      case 'm':
-        break;
-      case 'p':
-        break;
-      case 's':
-        break;
-      case 'i':
-        break;
-      case 'r':
-        break;
-      case 'R':
-        break;
-      case 'D':
-        break;
-      case 'c':
-        break;
-      case 'C':
-        break;
-      case 'u':
-        break;
-      case 'M':
-        break;
-      case 'l':
+      arg = NULL;
+      if (*sptr == 'l' || *sptr == 'k' || *sptr == 'A' || *sptr == 'U')
+      {
         tokenPos++;
         GetWord(tokenPos, args, buffer);
-        strcat(modestring, " ");
-        strncat(modestring, buffer, sizeof(modestring) - strlen(modestring) - 1);
-        break;
-      case 'k':
-        tokenPos++;
-        GetWord(tokenPos, args, buffer);
-        strcat(modestring, " ");
-        strncat(modestring, buffer, sizeof(modestring) - strlen(modestring) - 1);
-        break;
-      default:
-        break;
+        arg = buffer;
+      }
+      /* Channel passwords (+A/+U) are not kept. */
+      if (!accept || *sptr == 'A' || *sptr == 'U')
+        continue;
+      /* Equal timestamps merge. When both sides have a limit or a key,
+       * ircu keeps the lower limit and the alphabetically first key. */
+      if (!wipe && arg && GetModeParam(chan, *sptr, current) &&
+        ((*sptr == 'l' && atoi(current) < atoi(arg)) ||
+        (*sptr == 'k' && strcasecmp(current, arg) <= 0)))
+        continue;
+      AddFlag(chan->mode, *sptr, arg);
     }
-  }
-
-  modestring[49] = '\0';
-
-  // Saving modes.
-  strcpy(chan->mode, modestring + 1);
-
-  // Next.
-  tokenPos++;
+    tokenPos++;
   }
 
   // Parsing rest of string
@@ -863,7 +877,8 @@ void onburst(char *source, char *chanarg, char *args)
           *(ptr2++) = '\0';
 
         // Adding ban to banlist
-        AddBan(channel, bans);
+        if (accept)
+          AddBan(channel, bans);
 
         // Next
         bans = ptr2;
@@ -903,12 +918,22 @@ void onburst(char *source, char *chanarg, char *args)
       }
 
       // Registering user.
-      JoinUser(user, isOp, chan);
+      JoinUser(user, accept && isOp, chan);
 
       // Next
       sptr = ptr;
       }
     }
+  }
+
+  /* Take our op back after a wipe, as a server mode (like NewChannel()). */
+  if (wipe && chan->on)
+  {
+    changemode(chan->name, "+o", myYYXXX, 1);
+    flushmode(chan->name);
+    chan->AmChanOp = 1;
+    if ((me = ToUser(chan->name, myYYXXX)) != NULL)
+      me->chanop = 1;
   }
 }
 
