@@ -69,7 +69,6 @@ void NewChannel(char *channelname, time_t TS, int on)
     chan->MsgFloodPro = defs->MsgFloodPro;
     chan->flags = defs->flags;
     chan->uflags = defs->uflags;
-    chan->TS = defs->TS;
     strcpy(chan->mode, defs->mode);
   }
   else
@@ -80,9 +79,13 @@ void NewChannel(char *channelname, time_t TS, int on)
     chan->MsgFloodPro = MAX_PUBLIC_MSG_RATE;
     chan->flags = CFL_ALWAYSOP;
     chan->uflags = 0;
-    chan->TS = TS;
     chan->mode[0] = '\0';
   }
+
+  /* The channel's TS is the one it has on the network (or the one we just
+   * created it with), never our stored one: a stale stored TS would make us
+   * send modes the network bounces. SendBurst() weighs the stored TS. */
+  chan->TS = TS;
   strcpy(chan->lastjoin, "");
   chan->bans = NULL;
   chan->users = NULL;
@@ -550,7 +553,7 @@ void join(char *source, char *chan, char *arg)
     {
       sprintf(buffer, "%s C %s %ld\n", myYYXXX, channel, now + TSoffset);
       sendtoserv(buffer);
-      NewChannel(channel, now, 1);
+      NewChannel(channel, now + TSoffset, 1);
     }
     else
     {
