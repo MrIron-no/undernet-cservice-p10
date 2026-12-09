@@ -690,21 +690,17 @@ void rpong(char *who, char *args)
   sendtoserv(buffer);
 }
 
-void PutLog(char *text, ...)
+/* Write one line to the log, stamped with the date. The text is logged as
+ * is: it is never used as a format string, so it may contain user input. */
+void PutLog(char *text)
 {
-  static char date[80], buffer[1024];
+  static char date[80];
+  char finalMessage[2048];
+
   strcpy(date, ctime(&now));
   *strchr(date, '\n') = '\0';
 
-  // Initialize the variable argument list
-  va_list args;
-  va_start(args, text);
-  vsnprintf(buffer, sizeof(buffer), text, args);
-  va_end(args);
-
-  // Prepare the final log message with date
-  char finalMessage[2048];
-  snprintf(finalMessage, sizeof(finalMessage), "%s: %s\n", date, buffer);
+  snprintf(finalMessage, sizeof(finalMessage), "%s: %s\n", date, text);
 
 #ifdef DEBUG
   // Print to the console
@@ -714,6 +710,19 @@ void PutLog(char *text, ...)
   alarm(3);
   write(logfile, finalMessage, strlen(finalMessage));
   alarm(0);
+}
+
+/* printf-style PutLog(). The format must be a string literal. */
+void PutLogf(const char *format, ...)
+{
+  char buffer[1024];
+  va_list args;
+
+  va_start(args, format);
+  vsnprintf(buffer, sizeof(buffer), format, args);
+  va_end(args);
+
+  PutLog(buffer);
 }
 
 void checkpid(void)
