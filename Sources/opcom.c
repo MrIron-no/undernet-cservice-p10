@@ -488,9 +488,11 @@ void Uworld_opcom(char *source, char *args)
   char buffer[BUFFER_BLOCK_SIZE] = "";
   char command[80] = "";
   char channel[CHANNELNAME_LENGTH + 1] = "";
-  char modestring[80] = "";
-  char orig[80] = ""; /* The original string with nicknames and not numerics. */
-  char *ptr;
+  /* Both are kept to 200 chars, so the lines built from them below fit in
+   * buffer even with a 200-char channel name. */
+  char modestring[201] = "";
+  char orig[201] = ""; /* The original string with nicknames and not numerics. */
+  char *ptr, *add;
   aluser *user, *target;
   achannel *ch;
 
@@ -529,7 +531,14 @@ void Uworld_opcom(char *source, char *args)
       return;
     }
 
-    GetWord(0, args, modestring);
+    if (strlen(args) >= sizeof(orig))
+    {
+      sprintf(buffer, "%s O %s :mode string too long\n",
+	      ufakeYYXXX, source);
+      sendtoserv(buffer);
+      return;
+    }
+    GetnWord(0, args, modestring, sizeof(modestring) - 1);
     strcpy(orig, args);
 
     if (*modestring != '+' && *modestring != '-')
@@ -547,14 +556,19 @@ void Uworld_opcom(char *source, char *args)
       if (ptr != NULL)
         *(ptr++) = '\0';
 
-      strcat(modestring, " ");
-
-      // Checking for user match.
+      // Checking for user match: a nick is replaced by its numeric.
       target = ToLuserNick(args);
-      if (!target)
-        strcat(modestring, args);
-      else // User match. Adding numeric to modestring.
-	      strcat(modestring, target->num);
+      add = target ? target->num : args;
+
+      if (strlen(modestring) + 1 + strlen(add) >= sizeof(modestring))
+      {
+        sprintf(buffer, "%s O %s :mode string too long\n",
+	        ufakeYYXXX, source);
+        sendtoserv(buffer);
+        return;
+      }
+      strcat(modestring, " ");
+      strcat(modestring, add);
 
       args = ptr;
     }
@@ -604,7 +618,7 @@ void ClearChan(char *source, char *args)
     return;
   }
 
-  if (!user->mode & LFL_ISOPER)
+  if (!(user->mode & LFL_ISOPER))
   {
     sprintf(buffer, "%s O %s :This command is reserved to IRC Operators\n",
       ufakeYYXXX, source);
