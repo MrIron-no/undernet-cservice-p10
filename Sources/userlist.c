@@ -2336,6 +2336,7 @@ void ChPass(char *source, char *ch, char *args)
     free(user->passwd);
     user->passwd = (char *)MALLOC(strlen(newpassword) + 1);
     strcpy(user->passwd, newpassword);
+    user->modified = 1;	/* else the next sync skips it and it is lost */
     TTLALLOCMEM -= strlen(user->modif) + 1;
     free(user->modif);
 
