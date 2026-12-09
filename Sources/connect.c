@@ -526,7 +526,6 @@ int read_from_server(int reset)
   static int in_offset = 0;
   static int length = 0;
   char *inchar;
-  int end;
 #if defined(HISTORY) || defined(SOCKET)
   char buffer[1300] = "";
 #endif
@@ -540,135 +539,132 @@ int read_from_server(int reset)
 #ifdef DEBUG
   printf("#IN#");
 #endif
-  end = 1;
-  while (end > 0)
+  /* One read per select() wake-up: select() reports the socket again
+   * while data is waiting. A partial line stays in the static state
+   * until the rest arrives.
+   *   returns  1: data handled, or nothing to read yet
+   *            0: end-of-file, the uplink closed the connection
+   *           -1: read error
+   */
+  length = read(Irc.fd, inbuff, 1024);
+  if (length == 0)
+    return 0;
+  if (length < 0)
   {
-    errno = 0;
-    if ((length = read(Irc.fd, inbuff, 1024)) <= 0)
+    if (errno == EWOULDBLOCK || errno == EAGAIN || errno == EINTR)
+      return 1;
+    PutLog("ERROR: read from uplink failed: %s", strerror(errno));
+    in_pos = in_offset = 0;
+    *source = *function = *target = *body = '\0';
+    return -1;
+  }
+  TTLREADBYTES += length;
+
+  inchar = inbuff;
+  while (length--)
+  {
+#ifdef DEBUG
+    putchar(*inchar);
+#endif
+    if (*inchar != '\n' && *inchar != '\r')
     {
-      if (errno == EWOULDBLOCK || errno == EAGAIN || length == 0)
+      if (*inchar == ' ' && in_pos < 3)
       {
-	end = 0;
+	switch (in_pos)
+	{
+	case 0:
+	  source[in_offset] = '\0';
+	  break;
+
+	case 1:
+	  function[in_offset] = '\0';
+	  break;
+
+	case 2:
+	  target[in_offset] = '\0';
+	  break;
+
+	default:
+	  exit(1);
+	}
+	in_pos++;
+	in_offset = 0;
       }
       else
       {
-	end = -1;
-	in_pos = in_offset = 0;
-	*source = *function = *target = *body = '\0';
-#ifdef DEBUG
-	printf("Read error.. not EWOULDBLOCK!\n");
-#endif
-      }
-      return (end);
-    }
-    TTLREADBYTES += length;
-
-    inchar = inbuff;
-    while (length--)
-    {
-#ifdef DEBUG
-      putchar(*inchar);
-#endif
-      if (*inchar != '\n' && *inchar != '\r')
-      {
-	if (*inchar == ' ' && in_pos < 3)
+	switch (in_pos)
 	{
-	  switch (in_pos)
+	case 0:
+       /*   if (in_offset == 0 && *inchar != ':')
 	  {
-	  case 0:
-	    source[in_offset] = '\0';
-	    break;
-
-	  case 1:
-	    function[in_offset] = '\0';
-	    break;
-
-	  case 2:
-	    target[in_offset] = '\0';
-	    break;
-
-	  default:
-	    exit(1);
-	  }
-	  in_pos++;
-	  in_offset = 0;
-	}
-	else
-	{
-	  switch (in_pos)
-	  {
-	  case 0:
-	 /*   if (in_offset == 0 && *inchar != ':')
-	    {
-	      source[0] = '\0';
-	      in_pos++;
-	      function[in_offset++] = *inchar;
-	    }
-	    else
-	      source[in_offset++] = *inchar;*/
-
-	    source[in_offset++] = *inchar;
-	    break;
-
-	  case 1:
+	    source[0] = '\0';
+	    in_pos++;
 	    function[in_offset++] = *inchar;
-	    break;
-
-	  case 2:
-	    target[in_offset++] = *inchar;
-	    break;
-
-	  case 3:
-	    body[in_offset++] = *inchar;
-	    break;
-
-	  default:	/*shouldn't happen */
-	    exit(1);
 	  }
+	  else
+	    source[in_offset++] = *inchar;*/
+
+	  source[in_offset++] = *inchar;
+	  break;
+
+	case 1:
+	  function[in_offset++] = *inchar;
+	  break;
+
+	case 2:
+	  target[in_offset++] = *inchar;
+	  break;
+
+	case 3:
+	  body[in_offset++] = *inchar;
+	  break;
+
+	default:      /*shouldn't happen */
+	  exit(1);
 	}
       }
-      if (*inchar == '\n')
+    }
+    if (*inchar == '\n')
+    {
+      if (in_pos >= 3)
+	body[in_offset] = '\0';
+      else
       {
-	if (in_pos >= 3)
-	  body[in_offset] = '\0';
-	else
+	body[0] = '\0';
+	switch (in_pos)
 	{
-	  body[0] = '\0';
-	  switch (in_pos)
-	  {
-	  case 2:
-	    target[in_offset] = '\0';
-	    break;
+	case 2:
+	  target[in_offset] = '\0';
+	  break;
 
-	  case 1:
-	    function[in_offset] = '\0';
-	    break;
+	case 1:
+	  function[in_offset] = '\0';
+	  break;
 
-	  case 0:
-	    source[in_offset] = '\0';
+	case 0:
+	  source[in_offset] = '\0';
 
-	  default:
-	    break;
-	  }
+	default:
+	  break;
 	}
+      }
 
-	/* parse the received line */
+      /* parse the received line */
 #if defined(HISTORY) || defined(SOCKET)
-	sprintf(buffer, "%s %s %s %s", source, function, target, body);
+      sprintf(buffer, "%s %s %s %s", source, function, target, body);
 #endif
 #ifdef SOCKET
-	HistLog(buffer);
+      HistLog(buffer);
 #endif
 #ifdef HISTORY
-	History(buffer);
+      History(buffer);
 #endif
-	proc(source, function, target, body);
-	in_pos = in_offset = end = 0;
-	*source = *function = *target = *body = '\0';
-      }
-      inchar++;
-    }	/* while */
-  }	/*while */
+      proc(source, function, target, body);
+      in_pos = in_offset = 0;
+      *source = *function = *target = *body = '\0';
+    }
+    inchar++;
+  }   /* while */
 
   return 1;
 }
