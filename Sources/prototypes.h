@@ -24,7 +24,8 @@
  * http://gnuworld.sourceforge.net/ for more information.
  */
 
-void PutLog(char *, ...);
+void PutLog(char *);
+void PutLogf(const char *, ...) __attribute__((format(printf, 1, 2)));
 void SpecLog(char *);
 void LogChan(void);
 int connection(char *);

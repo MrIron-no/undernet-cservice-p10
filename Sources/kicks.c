@@ -161,7 +161,7 @@ void kick(char *source,char *chanarg,char *args)
 							myYYXXX,channel,user->N->num,mynick);
 				}
 				sendtoserv(buffer);
-				PutLog("I KICK %s OFF %s",user->N->nick,channel);
+				PutLogf("I KICK %s OFF %s",user->N->nick,channel);
 //				strncpy(kicknum, user->N->num, 5);
 //				user=user->next;
 //				onpart(kicknum, channel);

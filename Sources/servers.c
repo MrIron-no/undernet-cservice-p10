@@ -190,7 +190,7 @@ void onsquit(char *source, char *theserver, char *args)
 
   serv = *s;
 
-  PutLog("SQUIT: %s", theserver);
+  PutLogf("SQUIT: %s", theserver);
 
   if (args != NULL)
   {

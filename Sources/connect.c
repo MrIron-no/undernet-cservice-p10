@@ -553,7 +553,7 @@ int read_from_server(int reset)
   {
     if (errno == EWOULDBLOCK || errno == EAGAIN || errno == EINTR)
       return 1;
-    PutLog("ERROR: read from uplink failed: %s", strerror(errno));
+    PutLogf("ERROR: read from uplink failed: %s", strerror(errno));
     in_pos = in_offset = 0;
     *source = *function = *target = *body = '\0';
     return -1;

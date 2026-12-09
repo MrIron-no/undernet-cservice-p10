@@ -89,7 +89,7 @@ char *GetYYXXX(char *nick)
 
   if (user == NULL)
   {
-    PutLog("GetYYXXX(): Cannot find user %s\n", nick);
+    PutLogf("GetYYXXX(): Cannot find user %s\n", nick);
     return NULL;
   }
   else
@@ -224,7 +224,7 @@ void onnick(char *source, char *newnick, char *body)
     // Checking if we have a numeric collision
     if ((tempuser = ToLuser(YYXXX)))
     {
-      PutLog("ERROR onnick(): Numeric collision. Existing user: %s (%s) (lu_hash: %d). New user %s (arg: %s) (lu_hash: %d)\n", tempuser->nick, tempuser->num, lu_hash(tempuser->num), newnick, body, lu_hash(YYXXX));
+      PutLogf("ERROR onnick(): Numeric collision. Existing user: %s (%s) (lu_hash: %d). New user %s (arg: %s) (lu_hash: %d)\n", tempuser->nick, tempuser->num, lu_hash(tempuser->num), newnick, body, lu_hash(YYXXX));
       onquit(YYXXX);
     }
 

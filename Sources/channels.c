@@ -912,7 +912,7 @@ void onburst(char *source, char *chanarg, char *args)
         /* a server would send a KILL, but I think
          * it'll be ok to ignore it
          */
-        PutLog("ERROR onburst(): Unknown USER %s!", YYXXX);
+        PutLogf("ERROR onburst(): Unknown USER %s!", YYXXX);
         sptr = ptr;
         continue;
       }
@@ -954,7 +954,7 @@ void onjoin(char *function, char *source, char *channel, char *args)
     /* a server would send a KILL, but I think
      * it'll be ok to ignore it
      */
-    PutLog("ERROR onjoin(): Unknown USER %s!", source);
+    PutLogf("ERROR onjoin(): Unknown USER %s!", source);
     return;
   }
 
@@ -985,7 +985,7 @@ void onjoin(char *function, char *source, char *channel, char *args)
 
     if (!*channel)
     {
-      PutLog("ERROR: onjoin(): JOIN to null channel (%s)! (%s)", channel, source);
+      PutLogf("ERROR: onjoin(): JOIN to null channel (%s)! (%s)", channel, source);
       channel = ptr;
       continue;
     }
