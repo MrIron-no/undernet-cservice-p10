@@ -200,7 +200,9 @@ void ReplyNotAccess(char *,char *);
 #ifdef MAX_IDLE_TIME
 void CheckIdleChannels(void);
 #endif
+#ifdef RANDOM_CMD
 void RandomChannel(char *);
+#endif
 void Say(char *,char *);
 void ServNotice(char *,char *);
 #ifdef UWORLD

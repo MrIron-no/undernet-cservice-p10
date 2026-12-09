@@ -1751,23 +1751,23 @@ void RegChan(char *source, char *ch, char *args)
   char buffer[512] = "";
   char global[] = "*";
   char channel[80] = "";
-  char realname[NICK_LENGTH] = "";
+  char realname[NICK_LENGTH + 1] = "";
   char mask[80] = "";
   char passwd[40] = "";
   char *ptr, *ptr2, *pwd;
 
   int nopasswd = 0;
 
-  GetWord(0, args, channel);
-  GetWord(1, args, realname);
-  GetWord(2, args, mask);
-  GetWord(3, args, passwd);
-
   if (Access(global, source) < XADMIN_LEVEL)
   {
     notice(source, "Sorry. This command is reserved to X-admins.");
     return;
   }
+
+  GetnWord(0, args, channel, sizeof(channel) - 1);
+  GetnWord(1, args, realname, sizeof(realname) - 1);
+  GetnWord(2, args, mask, sizeof(mask) - 1);
+  GetnWord(3, args, passwd, sizeof(passwd) - 1);
 
   if (!*channel || *channel != '#' || !*realname)
   {
@@ -1820,7 +1820,8 @@ void RegChan(char *source, char *ch, char *args)
         strchr(ptr2 + 1, '!') || strchr(ptr + 1, '@'))
       {
         /* The argument is not a hostmask. It's the password. */
-        strcpy(passwd, mask);
+        strncpy(passwd, mask, sizeof(passwd) - 1);
+        passwd[sizeof(passwd) - 1] = '\0';
         MakeBanMask(luser, mask);
       }
       else

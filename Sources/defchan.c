@@ -60,7 +60,7 @@ void SearchChan(char *source,char *ch,char *args)
 {
 	char buffer[200] = "";
 	char keylist[512] = "";
-	char *tok[16];
+	char *tok[17];	/* up to 16 words and the terminating NULL */
 	adefchan *list[11];
 	register adefchan *curr;
 	register int found=0,i=0;
@@ -82,7 +82,7 @@ void SearchChan(char *source,char *ch,char *args)
 			list[found]=curr;
 			found++;
 			if(found>10){
-				sprintf(buffer,"There are more than 10 entries matching [%s]",args);
+				snprintf(buffer,sizeof(buffer),"There are more than 10 entries matching [%s]",args);
 				notice(source,buffer);
 				sprintf(buffer,"Please restrict your search mask");
 				notice(source,buffer);
@@ -92,7 +92,7 @@ void SearchChan(char *source,char *ch,char *args)
 	}
 
 	if(!found){
-		sprintf(buffer,"No matching entries for [%s]",args);
+		snprintf(buffer,sizeof(buffer),"No matching entries for [%s]",args);
 		notice(source,buffer);
 		return;
 	}

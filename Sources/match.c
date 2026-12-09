@@ -111,8 +111,12 @@ int match(register char *instring, register char *inmask)
 {
   char *stack[200][2] = {{NULL, NULL}};
   char *string = NULL, *mask = NULL, *ptr = NULL;
-  char tmpstring[200], tmpmask[200], buffer[500];
+  char tmpstring[513], tmpmask[513];	/* room for a whole IRC line */
   register short quote, level = 0;
+
+  /* Nothing on IRC is this long: treat it as no match rather than copy it. */
+  if (strlen(instring) >= sizeof(tmpstring) || strlen(inmask) >= sizeof(tmpmask))
+    return 0;
 
   // We create ipv6 masks with ::/112, ::/96, ::/80 and ::/64. In order to
   // use this match() function, these must be replaced with '*'.

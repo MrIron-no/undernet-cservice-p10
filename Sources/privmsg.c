@@ -294,8 +294,10 @@ void parse_command(char *source, char *target, char *channel, char *commandline)
 	upgrade(source, ToWord(1, commandline));
 #endif
 
+#ifdef RANDOM_CMD
   else if (!strcasecmp(command, "random"))
 	RandomChannel(source);
+#endif
 
   else if (!strcasecmp(command, "say"))
 	Say(source, ToWord(1, commandline));

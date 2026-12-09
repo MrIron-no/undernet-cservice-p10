@@ -72,11 +72,12 @@ void ReplyNotAccess(char *nick, char *channel)
   notice(nick, buffer);
 }
 
+#ifdef RANDOM_CMD
 void RandomChannel(char *source)
 {
   register int hash, offset;
   register achannel *chan;
-  char buffer[200] = "";
+  char buffer[CHANNELNAME_LENGTH + 16] = "";	/* "<channel> is cool!" */
 
   hash = rand() % 1000;
   offset = rand() % 100;
@@ -102,9 +103,10 @@ void RandomChannel(char *source)
     }
     offset--;
   }
-  sprintf(buffer, "%s is cool!", chan->name);
+  snprintf(buffer, sizeof(buffer), "%s is cool!", chan->name);
   notice(source, buffer);
 }
+#endif
 
 void Say(char *source, char *args)
 {
