@@ -599,7 +599,7 @@ char *replies[][NO_LANG] =
   {"You're deopped by %s",	/* english */
     "Het kanaal operatorschap is u ontnomen door %s",	/* dutch */
     "Vous �tes d�opp� par %s",	/* french */
-    "El %s te quit� el status de op%s",		/* spanish */
+    "El %s te quit� el status de op",		/* spanish */
     "%s hat ihnen den Betreiberstatus entzogen"		/* german */
   },
 

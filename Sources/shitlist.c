@@ -64,7 +64,7 @@ void AddToShitList(char *source, char *ch, char *args, int force)
   register char *ptr1, *ptr2;
   register aluser *luser;
   register ShitUser *curr;
-  register achannel *chan;
+  register achannel *chan = NULL;
 
   if (*args == '#')
   {
@@ -110,7 +110,8 @@ void AddToShitList(char *source, char *ch, char *args, int force)
   GetWord(2, args, strlevel);
   reason = ToWord(3, args);
 
-  if (strlen(reason) > 200)
+  /* The reason is later copied into 200-byte buffers: keep it below that. */
+  if (strlen(reason) >= 200)
     reason[199] = '\0';
 
   if (!*pattern || (*strtime != '\0' && !isdigit(*strtime)))
@@ -176,7 +177,9 @@ void AddToShitList(char *source, char *ch, char *args, int force)
   {
     if (luser->mode & LFL_ISSERVICE)
     {
-      sprintf(buffer, replies[RPL_ISSERVICE][chan->lang], pattern);
+      /* chan is NULL when no one is in the channel, and unset with force. */
+      chan = ToChannel(channel);
+      sprintf(buffer, replies[RPL_ISSERVICE][chan ? chan->lang : L_DEFAULT], pattern);
       notice(source, buffer);
       return;
     }
@@ -544,7 +547,11 @@ int IsShit(char *channel, aluser *luser, char *out, char *reason)
 		strcpy(out, curr->match);
     }
     if (reason != NULL)
-      strcpy(reason, curr->reason);
+    {
+      /* Callers pass a reason[200] buffer. */
+      strncpy(reason, curr->reason, 199);
+      reason[199] = '\0';
+    }
     return (curr->level);
   }
   else
