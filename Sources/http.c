@@ -513,9 +513,11 @@ static void http_show_userlist(http_socket * hsock, char *channel, char *protoco
     hook = (int *)malloc(sizeof(int));
     *hook = 0;
 
+    /* Set before db_fetch(): it runs the callback at once if the
+     * channel has no database file, and the callback clears dbio. */
+    hsock->dbio = 1;
     db_fetch(channel, DBGETALLCMP, "", NULL, 0, hsock, hook,
       http_userlist_callback);
-    hsock->dbio = 1;
   }
 }
 
@@ -715,9 +717,9 @@ static void http_show_chaninfo(http_socket * hsock, char *channel)
 
   hook = (char *)malloc(strlen(channel) + 1);
   strcpy(hook, channel);
+  hsock->dbio = 1;	/* before db_fetch(), see http_show_userlist() */
   db_fetch(channel, DBGETALLCMP, "", NULL, 0, hsock, hook,
     http_chaninfo_callback);
-  hsock->dbio = 1;
 }
 
 
@@ -1402,6 +1404,13 @@ void parse_http(http_socket * hsock, char *buf)
 #ifdef DEBUG
   printf("#IN# %s\n", buf);
 #endif
+  /* A database query for this socket is still pending. dbio is a flag,
+   * not a count, so a second query would let the first callback clear it
+   * and the socket be freed while the second still points at it. Ignore
+   * further input until the query completes. */
+  if (hsock->dbio)
+    return;
+
   if (hsock->status == HTTP_RECV_POST)
   {
     parse_post(hsock, buf);
