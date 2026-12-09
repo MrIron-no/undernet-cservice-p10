@@ -294,6 +294,12 @@ extern char CALMDOWNTOPIC[512];
  */
 #define MAX_BAN_DURATION 14
 
+/* Define this to enable the undocumented RANDOM command, which replies with
+ * a random channel name ("#channel is cool!"). It can name secret (+s) and
+ * private (+p) channels, so it is off by default.
+ */
+#undef RANDOM_CMD
+
 /* Define this if you want the built-in http server
  */
 #undef DOHTTP

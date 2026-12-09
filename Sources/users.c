@@ -172,10 +172,9 @@ void onnick(char *source, char *newnick, char *body)
   char username[80] = "";
   char hostname[80] = "";
   char buffer[512] = "";
-  char TS[10] = "";
+  char TS[20] = "";
   char YYXXX[6] = "";
-  char modes[10] = "";
-  char temp[20] = "";
+  char modes[64] = "";
   char account[80] = "";
   char hiddenhost[80] = "";
   char mode = 0;
@@ -188,10 +187,10 @@ void onnick(char *source, char *newnick, char *body)
   if (strlen(source) == 2)
   {	/* Message comes from server */
 
-    GetWord(1, body, TS);
+    GetnWord(1, body, TS, sizeof(TS) - 1);
     GetWord(2, body, username);
     GetWord(3, body, hostname);
-    GetWord(4, body, modes);
+    GetnWord(4, body, modes, sizeof(modes) - 1);
 
     if (modes[0] == '+')
     {
@@ -210,7 +209,6 @@ void onnick(char *source, char *newnick, char *body)
           numPos++;
           mode |= LFL_REGISTERED;
           GetWord(5, body, account);
-          GetWord(6, body, temp);
 
           // If there is an account_id, delete it.
           for (int j = 0; j < strlen(account) + 1; j++ )
@@ -219,7 +217,7 @@ void onnick(char *source, char *newnick, char *body)
       }
     }
 
-    GetWord(numPos, body, YYXXX);
+    GetnWord(numPos, body, YYXXX, sizeof(YYXXX) - 1);
 
     // Checking if we have a numeric collision
     if ((tempuser = ToLuser(YYXXX)))
@@ -543,12 +541,19 @@ void onkill(char *source, char *target, char *comment)
     onquit(target);
 }
 
-void onwhois(char *source, char *nick)
+void onwhois(char *source, char *list)
 {
   register aluser *user;
   register auser *usr;
   register achannelnode *chan;
   char buffer[512] = "";
+  char nick[NICK_LENGTH + 1] = "";
+  int i;
+
+  /* Answer for the first nick of the list only, bounded to NICK_LENGTH. */
+  for (i = 0; i < NICK_LENGTH && list[i] && list[i] != ',' && list[i] != ' '; i++)
+    nick[i] = list[i];
+  nick[i] = '\0';
 
   if ( strcasecmp(nick, mynick) == 0 )
   {
@@ -598,7 +603,7 @@ void onwhois(char *source, char *nick)
           strcat(buffer, "\n");
           sendtoserv(buffer);
           sprintf(buffer, "%s 319 %s %s :",
-            myYY, source, nick);
+            myYY, source, user->nick);
         }
       }
       strcat(buffer, "\n");
