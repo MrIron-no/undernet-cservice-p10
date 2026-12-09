@@ -56,7 +56,7 @@ struct showaccess_struct
 {
   char source[80];
   char target[80];
-  char chaninfo[80];
+  char chaninfo[200];
   char modifby[80];
   int nicksearch;
   int min, max;
@@ -1091,7 +1091,7 @@ static void
 void showaccess(char *source, char *ch, char *args)
 {
   char buffer[500] = "", argument[80] = "", channel[80] = "";
-  char realname[80] = "", chaninfo[80] = "", modifby[80] = "";
+  char realname[80] = "", chaninfo[200] = "", modifby[80] = "";
   register RegUser *scan;
   register aluser *luser;
   register int nicksearch;
