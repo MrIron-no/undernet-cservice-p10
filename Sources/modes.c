@@ -233,6 +233,7 @@ void onclearmode(char *source, char *channel, char *change)
   char modestring[60] = "-";
   int clearBans = 0;
   int clearOps = 0;
+  size_t len = 1;
 
   chan = ToChannel(channel);
 
@@ -243,10 +244,12 @@ void onclearmode(char *source, char *channel, char *change)
     return;
   }
 
-  for (int i = 0; i < strlen(change); i++)
+  for (int i = 0; change[i] != '\0' && change[i] != ' '; i++)
   {
-    if (change[i] != 'o' && change[i] != 'v' && change[i] != 'b')
-      strcat(modestring, &change[i]);
+    /* Append one flag at a time, bounded by the buffer size. */
+    if (change[i] != 'o' && change[i] != 'v' && change[i] != 'b' &&
+      len < sizeof(modestring) - 1)
+      modestring[len++] = change[i];
 
     if (change[i] == 'o')
       clearOps = 1;
@@ -254,6 +257,7 @@ void onclearmode(char *source, char *channel, char *change)
     if (change[i] == 'b')
       clearBans = 1;
   }
+  modestring[len] = '\0';
 
   // Clearing modes if any.
   if (strcasecmp(modestring, "-"))
